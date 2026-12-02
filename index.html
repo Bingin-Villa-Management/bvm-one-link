@@ -166,8 +166,16 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:6px 16px 22px
     current = null; view.hidden = true; home.hidden = false;
     frame.removeAttribute('src');   // hentikan app; buka ulang = muat baru
   }
+  // Launch dibuka TOP-LEVEL (bukan iframe): iframe credentialless membuang penyimpanan login/offline tiap muat ulang
+  // (Reza 2 Des 17:25 "keeps logging me out every time I refresh"). Utilities tetap iframe (akun Google ganda di HP staf).
+  var DIRECT = { launch: true };
   function openApp(k, fromLink) {
     if (!APPS[k]) return;
+    if (DIRECT[k]) {
+      if (fromLink) history.replaceState({ v: 'home' }, '', location.pathname);
+      location.href = APPS[k];
+      return;
+    }
     if (fromLink) history.replaceState({ v: 'home' }, '', location.pathname);   // back dari deep link -> ubin
     history.pushState({ v: 'app', k: k }, '', location.pathname);
     showApp(k);
@@ -176,6 +184,7 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:6px 16px 22px
     var st = ev.state;
     if (st && st.v === 'app' && APPS[st.k]) showApp(st.k); else showHome();
   });
+  window.addEventListener('pageshow', function (ev) { if (ev.persisted && !current) { view.hidden = true; home.hidden = false; } });
   frame.addEventListener('load', function () { if (frame.getAttribute('src')) splash.classList.add('hide'); });
   setTimeout(function () { if (current && !splash.classList.contains('hide')) splash.classList.add('late'); }, 12000);
   document.getElementById('retry').addEventListener('click', function () {

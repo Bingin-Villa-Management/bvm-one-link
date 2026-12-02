@@ -1,6 +1,6 @@
 // BVM ONE shell service worker: keeps the small wrapper page opening even on a bad signal.
 // It only touches this site's own files; the app itself (script.google.com) is never cached here.
-var CACHE = 'bvm-one-shell-v3';   // v3: Launch tile active (2 Dec); v2: shield icons (19 Nov)
+var CACHE = 'bvm-one-shell-v4';   // v4: Launch opens top-level (2 Dec); v3: Launch tile active (2 Dec); v2: shield icons (19 Nov)
 var SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'favicon.png', 'apple-touch-icon.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
