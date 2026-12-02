@@ -168,7 +168,7 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:6px 16px 22px
   }
   // Launch dibuka TOP-LEVEL (bukan iframe): iframe credentialless membuang penyimpanan login/offline tiap muat ulang
   // (Reza 2 Des 17:25 "keeps logging me out every time I refresh"). Utilities tetap iframe (akun Google ganda di HP staf).
-  var DIRECT = { launch: true };
+  var DIRECT = {};   // 2 Des 18:0x: Launch top-level DITOLAK di HP Reza (multi-akun Google: 'cannot open the file') -> kembali iframe
   function openApp(k, fromLink) {
     if (!APPS[k]) return;
     if (DIRECT[k]) {
