@@ -129,7 +129,7 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:6px 16px 22px
     { k: 'utilities', en: ['Utilities', 'Water and electricity'], id: ['Utilities', 'Air dan listrik'],
       ic: '<path d="M14 4c4 5 7 8.5 7 12a7 7 0 0 1-14 0c0-3.5 3-7 7-12z" fill="#142A22"/><path d="M27 6l-6 10h5l-3 10 8-12h-5l3-8z" fill="#142A22"/>' },
     { k: 'launch', en: ['Launch', 'New villas, step by step'], id: ['Launch', 'Vila baru, langkah demi langkah'],
-      ic: '<path d="M18 4c5 3 7 9 6 15l-3 3h-6l-3-3c-1-6 1-12 6-15z" fill="none" stroke="#C9A55C" stroke-width="2.4"/><circle cx="18" cy="13" r="2.6" fill="#C9A55C"/><path d="M15 25l-2 6M21 25l2 6" stroke="#C9A55C" stroke-width="2.4" stroke-linecap="round"/>' },
+      ic: '<path d="M18 4c5 3 7 9 6 15l-3 3h-6l-3-3c-1-6 1-12 6-15z" fill="none" stroke="#142A22" stroke-width="2.4"/><circle cx="18" cy="13" r="2.6" fill="#142A22"/><path d="M15 25l-2 6M21 25l2 6" stroke="#142A22" stroke-width="2.4" stroke-linecap="round"/>' },
     { k: 'housekeeping', en: ['Housekeeping', 'Rooms and linen'], id: ['Housekeeping', 'Kamar dan linen'],
       ic: '<path d="M5 26V14M5 20h26v6M31 26v-6" stroke="#C9A55C" stroke-width="2.4" fill="none" stroke-linecap="round"/><rect x="9" y="15" width="8" height="5" rx="2" fill="#C9A55C"/>' },
     { k: 'engineering', en: ['Engineering', 'Repairs and maintenance'], id: ['Engineering', 'Perbaikan dan perawatan'],
@@ -186,6 +186,15 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:6px 16px 22px
   window.addEventListener('popstate', function (ev) {
     var st = ev.state;
     if (st && st.v === 'app' && APPS[st.k]) showApp(st.k); else showHome();
+  });
+  // 2 Des (Reza): satu ketuk kembali ke BVM ONE dari dalam app. Launch memanggil window.top.postMessage({bvm:'one-home'}).
+  // Pesan datang dari frame Apps Script (googleusercontent.com), jadi asal dicek lewat nama domain + isi pesan, bukan ev.source.
+  window.addEventListener('message', function (ev) {
+    var d = ev.data, o = String(ev.origin || '');
+    if (!current || !d || d.bvm !== 'one-home') return;
+    var host = o.replace(/^https:[/][/]/, '');
+    if (o.indexOf('https://') !== 0 || !(/(^|[.])(googleusercontent|google)[.]com$/.test(host))) return;
+    if (history.state && history.state.v === 'app') history.back(); else showHome();
   });
   window.addEventListener('pageshow', function (ev) { if (ev.persisted && !current) { view.hidden = true; home.hidden = false; } });
   frame.addEventListener('load', function () { if (frame.getAttribute('src')) splash.classList.add('hide'); });
