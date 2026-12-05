@@ -117,6 +117,9 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:6px 16px 22px
     utilities: 'https://script.google.com/macros/s/AKfycbyElmcgSB6XElc6Vh2ee7qIsk2bwwFCfrSXST4eA_j_qAMky0XqjzKgGv5hUHS390xz/exec',
     launch: 'https://script.google.com/macros/s/AKfycbxM_G3oetRkO3b7JFqzsPMjJkQoq7RHX5GWczZHSRDu-WZmVpOEuxGBiMvQp12WV4gV/exec', housekeeping: 'demo/housekeeping.html', engineering: '', pool: 'demo/pool-garden.html'
   };
+  var FRAMED = (function () { try { return window.top !== window; } catch (e) { return true; } })();   // this page inside another site's frame: never load the app, never answer
+  var IS_LOCAL = /^(localhost|127[.]0[.]0[.]1)$/.test(location.hostname);   // only a developer machine: the tap tests aim the shell at a local app
+  if (IS_LOCAL && window.__BVM_TEST_APPS) APPS = window.__BVM_TEST_APPS;
   var DEMO = { housekeeping: 1, pool: 1 };   // 2 Des: klik mock-up statis (data contoh), bukan app live
   var SPLASH_SUB = { utilities: 'UTILITIES · AIR DAN LISTRIK', launch: 'LAUNCH · VILA BARU', housekeeping: 'HOUSEKEEPING · DEMO', pool: 'POOL AND GARDEN · DEMO' };
   var TX = {
@@ -159,6 +162,7 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:6px 16px 22px
 
   // --- buka / tutup app di halaman yang sama (JANGAN navigasi top: credentialless hilang) ---
   function showApp(k) {
+    if (FRAMED) return;
     current = k;
     document.getElementById('splash-sub').textContent = SPLASH_SUB[k] || '';
     splash.classList.remove('hide'); splash.classList.remove('late');
@@ -195,6 +199,39 @@ footer{text-align:center;font-size:14px;color:var(--muted);padding:6px 16px 22px
     var host = o.replace(/^https:[/][/]/, '');
     if (o.indexOf('https://') !== 0 || !(/(^|[.])(googleusercontent|google)[.]com$/.test(host))) return;
     if (history.state && history.state.v === 'app') history.back(); else showHome();
+  });
+  // 5 Dec (Reza: "why do I have to log in every time"): the Launch app runs in a `credentialless` frame whose storage is thrown away when this page closes.
+  // This page (permanent storage) keeps the sign-in token FOR it: only the token (pid, tok, exp) and the remembered person, never the villa data.
+  // The app asks with {bvm:'sess-get'} and gets the answer on the window that asked; it sends {bvm:'sess-set', k:'auth'|'user', v:<value>|null} after sign in, renewal and Sign out.
+  // Strict on both sides: only while the Launch tile is open, only from the app's own origin (n-...-script.googleusercontent.com), small checked values, the answer goes to that origin only.
+  var SESS_KEY = 'bvmone_sess';
+  function appOriginOk(o) { if (IS_LOCAL && window.__BVM_TEST_APP_ORIGIN) return o === window.__BVM_TEST_APP_ORIGIN; return /^https:[/][/]n-[a-z0-9-]+-script[.]googleusercontent[.]com$/.test(o); }
+  function sessLoad() { try { var s = JSON.parse(localStorage.getItem(SESS_KEY) || 'null') || {}; if (s.auth && !(s.auth.exp > Date.now())) delete s.auth; return s; } catch (e) { return {}; } }
+  function sessSave(s) { try { if (!s.auth && !s.user) localStorage.removeItem(SESS_KEY); else localStorage.setItem(SESS_KEY, JSON.stringify(s)); } catch (e) {} }
+  // the sender must be INSIDE the Launch frame that is open now (any depth below it, not the frame's top document itself): another frame on this page, even with a matching origin, is refused
+  function fromLaunchFrame(src) {
+    try { var root = frame.contentWindow, w = src, i; if (!root || !w || w === root) return false; for (i = 0; i < 8; i++) { if (w.parent === root) return true; if (w.parent === w) return false; w = w.parent; } } catch (e) {}
+    return false;
+  }
+  function okStr(x, n) { return typeof x === 'string' && x.length > 0 && x.length <= n; }
+  window.addEventListener('message', function (ev) {
+    var d = ev.data;
+    if (FRAMED || current !== 'launch' || !d || typeof d !== 'object' || (d.bvm !== 'sess-get' && d.bvm !== 'sess-set')) return;
+    if (ev.source === window || !appOriginOk(String(ev.origin || '')) || !fromLaunchFrame(ev.source)) return;
+    var s = sessLoad();
+    if (d.bvm === 'sess-get') { try { ev.source.postMessage({ bvm: 'sess', auth: s.auth || null, user: s.user || null }, ev.origin); } catch (e) {} return; }
+    if (d.k === 'auth') {
+      var a = d.v;
+      if (a === null) delete s.auth;
+      else if (a && typeof a === 'object' && okStr(a.pid, 80) && okStr(a.tok, 200) && typeof a.exp === 'number' && a.exp > Date.now() && a.exp < Date.now() + 32 * 864e5) s.auth = { pid: a.pid, tok: a.tok, exp: a.exp };
+      else return;
+    } else if (d.k === 'user') {
+      var u = d.v;
+      if (u === null) delete s.user;
+      else if (u && typeof u === 'object' && okStr(u.pid, 80)) s.user = { pid: u.pid, name: String(u.name || '').slice(0, 80), role: String(u.role || '').slice(0, 80) };
+      else return;
+    } else return;
+    sessSave(s);
   });
   window.addEventListener('pageshow', function (ev) { if (ev.persisted && !current) { view.hidden = true; home.hidden = false; } });
   frame.addEventListener('load', function () { if (frame.getAttribute('src')) splash.classList.add('hide'); });
